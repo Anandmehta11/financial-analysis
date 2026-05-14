@@ -1,0 +1,17 @@
+# Financial Analytics Dashboard - Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core API
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# Data processing
+pandas>=2.0.0
+numpy>=1.26.0
+
+# Machine Learning
+scikit-learn>=1.4.0
+
+# Optional Spark support
+pyspark>=3.5.0

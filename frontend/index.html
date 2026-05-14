@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financial Analytics Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f1117;
+  --surface: #1a1d2e;
+  --surface2: #242740;
+  --border: rgba(255,255,255,0.08);
+  --accent: #6c63ff;
+  --accent2: #00d4aa;
+  --income: #00d4aa;
+  --expense: #ff6b6b;
+  --warn: #ffa94d;
+  --text: #e8eaf6;
+  --muted: #8892b0;
+  --radius: 14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* Header */
+.header{background:linear-gradient(135deg,#1a1d2e 0%,#242740 100%);border-bottom:1px solid var(--border);padding:18px 32px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,#6c63ff,#00d4aa);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo h1{font-size:18px;font-weight:600;color:var(--text)}
+.logo p{font-size:12px;color:var(--muted);margin-top:1px}
+.header-right{display:flex;align-items:center;gap:12px}
+.engine-badge{font-size:11px;padding:4px 10px;border-radius:20px;background:rgba(108,99,255,0.2);border:1px solid rgba(108,99,255,0.4);color:#a78bfa;font-weight:500}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#ff6b6b;display:inline-block;margin-right:6px}
+.status-dot.ok{background:#00d4aa}
+
+/* Layout */
+.main{display:grid;grid-template-columns:1fr 340px;gap:20px;padding:24px 32px;max-width:1600px;margin:0 auto}
+.left{display:flex;flex-direction:column;gap:20px}
+.sidebar{display:flex;flex-direction:column;gap:20px}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;transition:box-shadow .2s}
+.card:hover{box-shadow:0 4px 24px rgba(0,0,0,.4)}
+.card-title{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.card-title span.icon{font-size:16px}
+
+/* Upload */
+.upload-zone{border:2px dashed rgba(108,99,255,.4);border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:all .2s;background:rgba(108,99,255,.04)}
+.upload-zone:hover,.upload-zone.drag{border-color:#6c63ff;background:rgba(108,99,255,.1)}
+.upload-zone input{display:none}
+.upload-icon{font-size:32px;margin-bottom:10px}
+.upload-zone h3{font-size:15px;color:var(--text);margin-bottom:6px}
+.upload-zone p{font-size:12px;color:var(--muted)}
+.upload-btn{margin-top:14px;padding:9px 22px;background:linear-gradient(135deg,#6c63ff,#8b83ff);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .2s}
+.upload-btn:hover{opacity:.85}
+
+/* KPI cards */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi{background:var(--surface2);border-radius:12px;padding:18px;border:1px solid var(--border)}
+.kpi label{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:.5px;text-transform:uppercase;display:block;margin-bottom:8px}
+.kpi .amount{font-size:22px;font-weight:700}
+.kpi .amount.income{color:var(--income)}
+.kpi .amount.expense{color:var(--expense)}
+.kpi .amount.neutral{color:var(--text)}
+.kpi .amount.warn{color:var(--warn)}
+.kpi .sub{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Charts */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.charts-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.chart-container{position:relative;width:100%}
+.chart-placeholder{text-align:center;padding:40px 20px;color:var(--muted);font-size:13px}
+
+/* Advisor grid */
+.advisor-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.advisor-btn{padding:14px 16px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;transition:all .2s;text-align:left;font-size:13px;width:100%}
+.advisor-btn:hover{border-color:var(--accent);background:rgba(108,99,255,.1)}
+.advisor-btn .ab-icon{font-size:20px;display:block;margin-bottom:6px}
+.advisor-btn .ab-title{font-weight:600;display:block;margin-bottom:3px}
+.advisor-btn .ab-desc{font-size:11px;color:var(--muted)}
+
+/* Advice */
+.advice-output{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.advice-item{padding:11px 14px;border-radius:10px;border-left:3px solid var(--accent);background:rgba(108,99,255,.08);font-size:13px;color:var(--text);line-height:1.6}
+.advice-item.warn{border-color:var(--warn);background:rgba(255,169,77,.08)}
+.advice-item.danger{border-color:var(--expense);background:rgba(255,107,107,.08)}
+.advice-item.ok{border-color:var(--income);background:rgba(0,212,170,.08)}
+
+/* Anomalies */
+.anomaly-item{padding:10px 12px;border-radius:8px;background:rgba(255,107,107,.07);border:1px solid rgba(255,107,107,.2);margin-bottom:8px;font-size:12px}
+.anomaly-item .an-amount{font-weight:700;color:var(--expense)}
+.anomaly-item .an-cat{color:var(--muted);font-size:11px;margin-top:2px}
+
+/* Recommendations */
+.rec-item{padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);margin-bottom:10px}
+.rec-item:last-child{margin-bottom:0}
+.rec-title{font-weight:600;font-size:13px;margin-bottom:4px}
+.rec-msg{font-size:12px;color:var(--muted);line-height:1.5}
+
+/* Status */
+.status-bar{padding:8px 14px;border-radius:8px;font-size:12px;margin-top:10px;display:none}
+.status-bar.show{display:block}
+.status-bar.ok{background:rgba(0,212,170,.12);color:#00d4aa;border:1px solid rgba(0,212,170,.25)}
+.status-bar.err{background:rgba(255,107,107,.12);color:#ff6b6b;border:1px solid rgba(255,107,107,.25)}
+.status-bar.info{background:rgba(108,99,255,.12);color:#a78bfa;border:1px solid rgba(108,99,255,.25)}
+
+/* Legend */
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--muted);margin-bottom:8px}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend .dot{width:10px;height:10px;border-radius:2px}
+
+/* Spinner */
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Table */
+.tbl-wrap{max-height:240px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{color:var(--muted);text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);font-weight:500}
+td{padding:6px 10px;border-bottom:1px solid var(--border)}
+.pill{display:inline-block;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600}
+.pill.income{background:rgba(0,212,170,.15);color:#00d4aa}
+.pill.expense{background:rgba(255,107,107,.15);color:#ff6b6b}
+.pill.fraud{background:rgba(255,107,107,.25);color:#ff6b6b}
+.pill.ok{background:rgba(0,212,170,.15);color:#00d4aa}
+
+/* Fraud badge */
+.fraud-banner{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.3);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.fraud-banner .fb-icon{font-size:22px}
+.fraud-banner .fb-text{font-size:13px;color:var(--text)}
+.fraud-banner .fb-num{font-weight:700;color:var(--expense)}
+
+/* Section divider */
+.section-label{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:1px;padding:0 0 8px 0;border-bottom:1px solid var(--border);margin-bottom:16px}
+
+/* Responsive */
+@media(max-width:1100px){
+  .main{grid-template-columns:1fr;padding:16px}
+  .charts-grid{grid-template-columns:1fr}
+  .charts-grid-3{grid-template-columns:1fr 1fr}
+  .kpis{grid-template-columns:1fr 1fr}
+  .advisor-grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .charts-grid-3{grid-template-columns:1fr}
+  .kpis{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">💰</div>
+    <div>
+      <h1>Financial Analytics Dashboard</h1>
+      <p>Banking Transactions USA 2023–2024 · FastAPI + Pandas</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="engine-badge" id="engineBadge">Engine: —</span>
+    <span id="connStatus">
+      <span class="status-dot" id="connDot"></span>
+      <span id="connText" style="font-size:12px;color:var(--muted)">Connecting…</span>
+    </span>
+  </div>
+</header>
+
+<div class="main">
+<!-- LEFT COLUMN -->
+<div class="left">
+
+  <!-- Upload -->
+  <div class="card">
+    <div class="card-title"><span class="icon">📁</span>Upload Transaction CSV</div>
+    <div class="upload-zone" id="dropZone" onclick="document.getElementById('csvFile').click()">
+      <div class="upload-icon">📂</div>
+      <h3>Drop your CSV here or click to browse</h3>
+      <p>Demo data loads automatically on startup. Replace anytime with your own CSV.</p>
+      <button class="upload-btn" onclick="event.stopPropagation();document.getElementById('csvFile').click()">Select File</button>
+      <input type="file" id="csvFile" accept=".csv">
+    </div>
+    <div class="status-bar" id="uploadStatus"></div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="kpi">
+      <label>Total Income</label>
+      <div class="amount income" id="kpiIncome">$0</div>
+      <div class="sub" id="kpiIncSub">—</div>
+    </div>
+    <div class="kpi">
+      <label>Total Expenses</label>
+      <div class="amount expense" id="kpiExpense">$0</div>
+      <div class="sub" id="kpiExpSub">—</div>
+    </div>
+    <div class="kpi">
+      <label>Net Balance</label>
+      <div class="amount neutral" id="kpiNet">$0</div>
+      <div class="sub" id="kpiNetSub">—</div>
+    </div>
+    <div class="kpi">
+      <label>Fraud Detected</label>
+      <div class="amount warn" id="kpiFraud">—</div>
+      <div class="sub" id="kpiFraudSub">—</div>
+    </div>
+  </div>
+
+  <!-- Charts row 1: Bar + Doughnut -->
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-title"><span class="icon">📊</span>Income vs Expenses (Successful)</div>
+      <div class="legend">
+        <span><span class="dot" style="background:#00d4aa"></span>Income</span>
+        <span><span class="dot" style="background:#ff6b6b"></span>Expense</span>
+      </div>
+      <div class="chart-container" style="height:220px">
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="icon">🍩</span>Spending by Category</div>
+      <div class="chart-container" style="height:220px">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts row 2: Cashflow line -->
+  <div class="card">
+    <div class="card-title"><span class="icon">📈</span>Monthly Cash Flow Trend</div>
+    <div class="legend">
+      <span><span class="dot" style="background:#00d4aa"></span>Income</span>
+      <span><span class="dot" style="background:#ff6b6b"></span>Expenses</span>
+    </div>
+    <div class="chart-container" style="height:240px">
+      <canvas id="lineChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Charts row 3: Payment methods + Cities -->
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-title"><span class="icon">💳</span>Spending by Payment Method</div>
+      <div class="chart-container" style="height:220px">
+        <canvas id="paymentChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="icon">🌆</span>Top 10 Cities by Spending</div>
+      <div class="chart-container" style="height:220px">
+        <canvas id="cityChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts row 4: Transaction status + Fraud -->
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-title"><span class="icon">⚡</span>Transaction Status Breakdown</div>
+      <div class="chart-container" style="height:200px">
+        <canvas id="statusChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="icon">🚨</span>Fraud vs Normal Transactions</div>
+      <div id="fraudBanner"></div>
+      <div class="chart-container" style="height:160px">
+        <canvas id="fraudChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anomalies -->
+  <div class="card">
+    <div class="card-title"><span class="icon">🔍</span>ML Anomaly Detection (Z-Score)</div>
+    <div id="anomalyContent"><div class="chart-placeholder">Loading anomaly detection…</div></div>
+  </div>
+
+  <!-- Category table -->
+  <div class="card">
+    <div class="card-title"><span class="icon">📋</span>Category Spending Breakdown</div>
+    <div class="tbl-wrap" id="txTable"><div class="chart-placeholder">Loading…</div></div>
+  </div>
+
+  <!-- AI Advisors -->
+  <div class="card">
+    <div class="card-title"><span class="icon">🤖</span>Smart Financial Advisors</div>
+    <div class="advisor-grid">
+      <button class="advisor-btn" onclick="loadAdvisor('savings')">
+        <span class="ab-icon">💰</span>
+        <span class="ab-title">Savings Advisor</span>
+        <span class="ab-desc">Personalized savings strategies</span>
+      </button>
+      <button class="advisor-btn" onclick="loadAdvisor('investment')">
+        <span class="ab-icon">📈</span>
+        <span class="ab-title">Investment Advisor</span>
+        <span class="ab-desc">Investment opportunities & guidance</span>
+      </button>
+      <button class="advisor-btn" onclick="loadAdvisor('alerts')">
+        <span class="ab-icon">🚨</span>
+        <span class="ab-title">Risk Alerts</span>
+        <span class="ab-desc">Spending risks & fraud warnings</span>
+      </button>
+      <button class="advisor-btn" onclick="loadAdvisor('seasonal')">
+        <span class="ab-icon">🗓️</span>
+        <span class="ab-title">Seasonal Insights</span>
+        <span class="ab-desc">Quarterly financial planning</span>
+      </button>
+    </div>
+    <div class="advice-output" id="adviceOutput"></div>
+  </div>
+
+</div><!-- /left -->
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+
+  <!-- Filters -->
+  <div class="card">
+    <div class="card-title"><span class="icon">🔧</span>Filters</div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div>
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Category</label>
+        <select id="fCat" style="width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px;font-size:12px">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px">Type</label>
+        <select id="fType" style="width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:8px;font-size:12px">
+          <option value="">All Types</option>
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button onclick="applyFilter()" style="flex:1;padding:8px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600">Apply</button>
+        <button onclick="clearFilter()" style="flex:1;padding:8px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;font-size:12px;cursor:pointer">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary stats -->
+  <div class="card">
+    <div class="card-title"><span class="icon">📊</span>Key Metrics</div>
+    <div id="statsOutput"><div class="chart-placeholder" style="padding:20px">Upload data first</div></div>
+  </div>
+
+  <!-- Recommendations -->
+  <div class="card">
+    <div class="card-title"><span class="icon">💡</span>Smart Recommendations</div>
+    <div id="recsOutput"><div class="chart-placeholder" style="padding:20px">Upload data first</div></div>
+  </div>
+
+</div><!-- /sidebar -->
+</div><!-- /main -->
+
+<script>
+const API = '';  // same-origin: FastAPI serves this file
+const PALETTE = [
+  '#6c63ff','#00d4aa','#ff6b6b','#ffa94d','#a78bfa',
+  '#38bdf8','#f472b6','#4ade80','#fb923c','#e879f9',
+  '#22d3ee','#facc15','#f87171','#34d399','#818cf8'
+];
+
+const charts = {};
+
+function fmt(v){ return '$' + (parseFloat(v)||0).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0}); }
+function pct(v){ return (parseFloat(v)||0).toFixed(1) + '%'; }
+
+function showStatus(id, msg, type){
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status-bar show ' + type;
+}
+
+function setKPI(id, val, cls){
+  const el = document.getElementById(id);
+  el.textContent = val;
+  el.className = 'amount ' + (cls||'neutral');
+}
+
+// Health check
+async function checkHealth(){
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    document.getElementById('connDot').className = 'status-dot ok';
+    document.getElementById('connText').textContent = 'Backend connected';
+    document.getElementById('engineBadge').textContent = 'Engine: Pandas · ' + (d.records_loaded||0).toLocaleString() + ' rows';
+    loadAll();
+  } catch(e) {
+    document.getElementById('connDot').className = 'status-dot';
+    document.getElementById('connText').textContent = 'Backend offline — run python backend/main.py';
+  }
+}
+
+// Upload
+document.getElementById('csvFile').addEventListener('change', async function(){
+  const file = this.files[0];
+  if (!file) return;
+  showStatus('uploadStatus', 'Uploading and processing…', 'info');
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await fetch(`${API}/upload`, {method:'POST', body: fd});
+    const d = await r.json();
+    if (!r.ok) { showStatus('uploadStatus', 'Error: ' + (d.detail||d.error), 'err'); return; }
+    showStatus('uploadStatus', `✓ Loaded ${d.records.toLocaleString()} records from "${file.name}"`, 'ok');
+    document.getElementById('engineBadge').textContent = 'Engine: Pandas · ' + d.records.toLocaleString() + ' rows';
+    this.value = '';
+    loadAll();
+  } catch(e){ showStatus('uploadStatus', 'Upload failed: ' + e.message, 'err'); }
+});
+
+// Drag & drop
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.name.toLowerCase().endsWith('.csv')) {
+    const dt = new DataTransfer(); dt.items.add(f);
+    document.getElementById('csvFile').files = dt.files;
+    document.getElementById('csvFile').dispatchEvent(new Event('change'));
+  }
+});
+
+async function loadAll(){
+  await Promise.all([
+    loadDashboard(),
+    loadCategoryChart(),
+    loadCashflowChart(),
+    loadPaymentChart(),
+    loadCityChart(),
+    loadStatusFraudCharts(),
+    loadAnomalies(),
+    loadFilterOptions(),
+    loadRecommendations(),
+  ]);
+  loadTransactions();
+}
+
+// Dashboard KPIs
+async function loadDashboard(){
+  try {
+    const [dash, fraud] = await Promise.all([
+      fetch(`${API}/dashboard`).then(r => r.json()),
+      fetch(`${API}/analytics/fraud`).then(r => r.json()),
+    ]);
+    setKPI('kpiIncome',  fmt(dash.total_income),  'income');
+    setKPI('kpiExpense', fmt(dash.total_expense), 'expense');
+    const net = parseFloat(dash.net_balance)||0;
+    setKPI('kpiNet', fmt(net), net >= 0 ? 'income' : 'expense');
+    setKPI('kpiFraud', fraud.fraud_count || 0, 'warn');
+
+    const ratio = dash.total_income > 0 ? (dash.total_expense / dash.total_income * 100) : 0;
+    document.getElementById('kpiIncSub').textContent  = `${(dash.records||0).toLocaleString()} transactions`;
+    document.getElementById('kpiExpSub').textContent  = `${pct(ratio)} of income`;
+    document.getElementById('kpiNetSub').textContent  = net >= 0 ? 'Surplus' : 'Deficit';
+    document.getElementById('kpiFraudSub').textContent = `${pct(fraud.fraud_pct||0)} of transactions`;
+
+    // Bar chart
+    const ctx = document.getElementById('barChart').getContext('2d');
+    if (charts.bar) charts.bar.destroy();
+    charts.bar = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Income', 'Expenses'],
+        datasets: [{
+          data: [dash.total_income, dash.total_expense],
+          backgroundColor: ['rgba(0,212,170,.75)', 'rgba(255,107,107,.75)'],
+          borderColor: ['#00d4aa', '#ff6b6b'],
+          borderWidth: 1.5, borderRadius: 8, borderSkipped: false
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8892b0' } },
+          y: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8892b0', callback: v => '$' + Math.round(v/1000) + 'k' } }
+        }
+      }
+    });
+  } catch(e){ console.error('dashboard error', e); }
+}
+
+// Category doughnut
+async function loadCategoryChart(){
+  try {
+    const d = await fetch(`${API}/analytics/spending`).then(r => r.json());
+    if (!d.categories?.length) return;
+    const ctx = document.getElementById('pieChart').getContext('2d');
+    if (charts.pie) charts.pie.destroy();
+    charts.pie = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: d.categories,
+        datasets: [{
+          data: d.amounts,
+          backgroundColor: PALETTE.map(c => c + 'cc'),
+          borderColor: '#1a1d2e', borderWidth: 2, hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '58%',
+        plugins: {
+          legend: { position: 'right', labels: { font: { size: 11 }, color: '#8892b0', boxWidth: 10, padding: 8 } }
+        }
+      }
+    });
+  } catch(e){ console.error('category chart error', e); }
+}
+
+// Cashflow line chart
+async function loadCashflowChart(){
+  try {
+    const d = await fetch(`${API}/analytics/cashflow`).then(r => r.json());
+    if (!d.months?.length) return;
+    const ctx = document.getElementById('lineChart').getContext('2d');
+    if (charts.line) charts.line.destroy();
+    charts.line = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: d.months,
+        datasets: [
+          { label: 'Income',   data: d.income,   borderColor: '#00d4aa', backgroundColor: 'rgba(0,212,170,.08)', fill: true, tension: .35, pointRadius: 3 },
+          { label: 'Expenses', data: d.expenses, borderColor: '#ff6b6b', backgroundColor: 'rgba(255,107,107,.06)', fill: true, tension: .35, pointRadius: 3, borderDash: [5,3] }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { font: { size: 11 }, color: '#8892b0', boxWidth: 10 } } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8892b0', maxRotation: 45, font: { size: 10 } } },
+          y: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8892b0', callback: v => '$' + Math.round(v/1000) + 'k' } }
+        }
+      }
+    });
+  } catch(e){ console.error('cashflow chart error', e); }
+}
+
+// Payment methods bar chart
+async function loadPaymentChart(){
+  try {
+    const d = await fetch(`${API}/analytics/payment-methods`).then(r => r.json());
+    if (!d.methods?.length) return;
+    const ctx = document.getElementById('paymentChart').getContext('2d');
+    if (charts.payment) charts.payment.destroy();
+    charts.payment = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: d.methods,
+        datasets: [{
+          label: 'Amount',
+          data: d.amounts,
+          backgroundColor: PALETTE.slice(0, d.methods.length).map(c => c + 'bb'),
+          borderColor: PALETTE.slice(0, d.methods.length),
+          borderWidth: 1.5, borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8892b0', callback: v => '$' + Math.round(v/1000) + 'k', font: { size: 10 } } },
+          y: { grid: { display: false }, ticks: { color: '#8892b0', font: { size: 11 } } }
+        }
+      }
+    });
+  } catch(e){ console.error('payment chart error', e); }
+}
+
+// City spending bar chart
+async function loadCityChart(){
+  try {
+    const d = await fetch(`${API}/analytics/cities`).then(r => r.json());
+    if (!d.cities?.length) return;
+    const ctx = document.getElementById('cityChart').getContext('2d');
+    if (charts.city) charts.city.destroy();
+    charts.city = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: d.cities,
+        datasets: [{
+          label: 'Spending',
+          data: d.amounts,
+          backgroundColor: 'rgba(0,212,170,.7)',
+          borderColor: '#00d4aa',
+          borderWidth: 1.5, borderRadius: 5
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#8892b0', callback: v => '$' + Math.round(v/1000) + 'k', font: { size: 10 } } },
+          y: { grid: { display: false }, ticks: { color: '#8892b0', font: { size: 11 } } }
+        }
+      }
+    });
+  } catch(e){ console.error('city chart error', e); }
+}
+
+// Status + Fraud charts
+async function loadStatusFraudCharts(){
+  try {
+    const [opts, fraud] = await Promise.all([
+      fetch(`${API}/filter-options`).then(r => r.json()),
+      fetch(`${API}/analytics/fraud`).then(r => r.json()),
+    ]);
+
+    // Status doughnut — we build counts from filter-options + a summary call
+    // Use fraud data + a custom breakdown
+    if (fraud) {
+      // Fraud pie
+      const fCtx = document.getElementById('fraudChart').getContext('2d');
+      if (charts.fraud) charts.fraud.destroy();
+      charts.fraud = new Chart(fCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Normal', 'Flagged Fraud'],
+          datasets: [{
+            data: [fraud.normal_count, fraud.fraud_count],
+            backgroundColor: ['rgba(0,212,170,.7)', 'rgba(255,107,107,.8)'],
+            borderColor: '#1a1d2e', borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '65%',
+          plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, color: '#8892b0', boxWidth: 10 } } }
+        }
+      });
+
+      // Fraud banner
+      const fb = document.getElementById('fraudBanner');
+      if (fraud.fraud_count > 0) {
+        fb.innerHTML = `<div class="fraud-banner">
+          <div class="fb-icon">⚠️</div>
+          <div class="fb-text"><span class="fb-num">${fraud.fraud_count.toLocaleString()}</span> fraudulent transactions · <span class="fb-num">${fmt(fraud.fraud_amount)}</span> at risk (${pct(fraud.fraud_pct)})</div>
+        </div>`;
+      }
+    }
+
+    // Real status chart from /analytics/status
+    const statusData = await fetch(`${API}/analytics/status`).then(r => r.json());
+    if (statusData.statuses?.length) {
+      const sCtx = document.getElementById('statusChart').getContext('2d');
+      if (charts.status) charts.status.destroy();
+      const statusColors = {
+        'Success': 'rgba(0,212,170,.8)',
+        'Failed':  'rgba(255,107,107,.8)',
+        'Pending': 'rgba(255,169,77,.8)',
+      };
+      charts.status = new Chart(sCtx, {
+        type: 'doughnut',
+        data: {
+          labels: statusData.statuses,
+          datasets: [{
+            data: statusData.counts,
+            backgroundColor: statusData.statuses.map(s => statusColors[s] || 'rgba(108,99,255,.75)'),
+            borderColor: '#1a1d2e', borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '55%',
+          plugins: {
+            legend: { position: 'bottom', labels: { font: { size: 11 }, color: '#8892b0', boxWidth: 10 } },
+            tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed.toLocaleString()}` } }
+          }
+        }
+      });
+    }
+  } catch(e){ console.error('status/fraud chart error', e); }
+}
+
+// Anomalies
+async function loadAnomalies(){
+  try {
+    const d = await fetch(`${API}/analytics/anomalies`).then(r => r.json());
+    const container = document.getElementById('anomalyContent');
+    if (!d.anomalies?.length) {
+      container.innerHTML = '<div class="chart-placeholder">No anomalies detected — spending looks normal.</div>';
+      return;
+    }
+    let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+      Found <strong style="color:var(--expense)">${d.anomalies.length}</strong> unusual transactions
+      out of ${d.total_checked?.toLocaleString()} checked · mean: ${fmt(d.mean_expense)} · threshold: ${fmt(d.threshold_2sigma)}
+    </div>`;
+    d.anomalies.slice(0, 6).forEach(a => {
+      html += `<div class="anomaly-item">
+        <div class="an-amount">${fmt(a.amount_abs)}</div>
+        <div class="an-cat">${a.category} · ${String(a.date).slice(0,10)} · z-score: ${parseFloat(a.z_score||0).toFixed(2)}</div>
+      </div>`;
+    });
+    container.innerHTML = html;
+  } catch(e){
+    document.getElementById('anomalyContent').innerHTML = '<div class="chart-placeholder">Anomaly detection unavailable</div>';
+  }
+}
+
+// Category table
+async function loadTransactions(){
+  try {
+    const d = await fetch(`${API}/analytics/spending`).then(r => r.json());
+    if (!d.categories?.length) {
+      document.getElementById('txTable').innerHTML = '<div class="chart-placeholder">No transactions loaded</div>';
+      return;
+    }
+    const total = d.amounts.reduce((a,b) => a+b, 0);
+    let html = '<table><thead><tr><th>Category</th><th>Total Amount</th><th>Share %</th></tr></thead><tbody>';
+    d.categories.forEach((c, i) => {
+      const share = total > 0 ? (d.amounts[i] / total * 100).toFixed(1) : 0;
+      html += `<tr>
+        <td>${c}</td>
+        <td style="color:var(--expense)">${fmt(d.amounts[i])}</td>
+        <td><div style="display:flex;align-items:center;gap:6px">
+          <div style="width:${Math.min(share*2,80)}px;height:4px;background:var(--accent);border-radius:2px;opacity:.7"></div>
+          <span style="color:var(--muted)">${share}%</span>
+        </div></td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('txTable').innerHTML = html;
+  } catch(e){
+    document.getElementById('txTable').innerHTML = '<div class="chart-placeholder">Error loading data</div>';
+  }
+}
+
+// Filter options
+async function loadFilterOptions(){
+  try {
+    const d = await fetch(`${API}/filter-options`).then(r => r.json());
+    const sel = document.getElementById('fCat');
+    sel.innerHTML = '<option value="">All Categories</option>';
+    (d.categories||[]).forEach(c => { sel.innerHTML += `<option value="${c}">${c}</option>`; });
+  } catch(e){}
+}
+
+function applyFilter(){
+  loadCategoryChart();
+  loadCashflowChart();
+}
+function clearFilter(){
+  document.getElementById('fCat').value = '';
+  document.getElementById('fType').value = '';
+  loadCategoryChart();
+  loadCashflowChart();
+}
+
+// Advisor
+async function loadAdvisor(type){
+  const out = document.getElementById('adviceOutput');
+  out.innerHTML = '<div class="advice-item"><span class="spinner"></span>Loading advice…</div>';
+  try {
+    const d = await fetch(`${API}/advisor/${type}`).then(r => r.json());
+    if (!d.advice?.length) {
+      out.innerHTML = '<div class="advice-item">No advice available. Upload data first.</div>';
+      return;
+    }
+    out.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600">${d.advisor}</div>` +
+      d.advice.map(a => {
+        const cls = /critical|WARNING|deficit|CRITICAL|ALERT/i.test(a) ? 'danger'
+          : /excellent|great|healthy|positive/i.test(a) ? 'ok'
+          : /warn|alert|risk|unusual/i.test(a) ? 'warn' : '';
+        return `<div class="advice-item ${cls}">${a}</div>`;
+      }).join('');
+  } catch(e){
+    out.innerHTML = '<div class="advice-item danger">Error loading advisor. Is backend running?</div>';
+  }
+}
+
+// Recommendations + stats
+async function loadRecommendations(){
+  try {
+    const summary = await fetch(`${API}/analytics/summary`).then(r => r.json());
+    if (!summary.n_transactions) {
+      document.getElementById('recsOutput').innerHTML = '<div class="chart-placeholder">Upload data first</div>';
+      return;
+    }
+    const ratio   = summary.expense_ratio || 0;
+    const savings = summary.savings_rate  || 0;
+    const net     = summary.net_balance   || 0;
+
+    const recs = [];
+    if (ratio > 90)      recs.push({t:'Critical: Expense Overrun',  m:`Spending ${pct(ratio)} of income.`, c:'danger'});
+    else if (ratio > 70) recs.push({t:'High Expense Ratio',         m:`${pct(ratio)} spent. Target <70%.`, c:'warn'});
+    else                 recs.push({t:'Healthy Spending',            m:`${pct(ratio)} — well controlled.`,  c:'ok'});
+
+    if (savings >= 20)   recs.push({t:'Great Savings Rate!',  m:`Saving ${pct(savings)}. Consider index funds.`, c:'ok'});
+    else if (savings > 0) recs.push({t:'Boost Savings',       m:`${pct(savings)} saved. Automate 5% more.`,     c:''});
+
+    if (net > 0) recs.push({t:'Positive Cash Flow', m:`Surplus of ${fmt(net)}. Invest the excess.`,   c:'ok'});
+    else         recs.push({t:'Deficit Alert',       m:`Deficit of ${fmt(Math.abs(net))}. Cut spend.`, c:'danger'});
+
+    recs.push({t:'Emergency Fund',   m:`Target ${fmt(summary.total_expense * 6 / 12)} (6 months).`, c:''});
+    recs.push({t:'Top Category',     m:`"${summary.top_category}" is #1 spend. Audit it.`,          c:'warn'});
+
+    if (summary.fraud_count > 0)
+      recs.push({t:'Fraud Warning', m:`${summary.fraud_count} flagged transactions (${pct(summary.fraud_pct)}).`, c:'danger'});
+
+    document.getElementById('recsOutput').innerHTML = recs.map(r => `<div class="rec-item">
+      <div class="rec-title" style="color:${r.c==='danger'?'var(--expense)':r.c==='ok'?'var(--income)':r.c==='warn'?'var(--warn)':'var(--text)'}">${r.t}</div>
+      <div class="rec-msg">${r.m}</div>
+    </div>`).join('');
+
+    document.getElementById('statsOutput').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px">
+        ${[
+          ['Transactions',   (summary.n_transactions||0).toLocaleString()],
+          ['Expense Ratio',  pct(summary.expense_ratio)],
+          ['Savings Rate',   pct(summary.savings_rate)],
+          ['Top Category',   summary.top_category],
+          ['Fraud Txns',     (summary.fraud_count||0).toLocaleString()],
+          ['Fraud %',        pct(summary.fraud_pct)],
+        ].map(([l,v]) => `<div style="background:var(--surface2);border-radius:8px;padding:10px">
+          <div style="color:var(--muted);font-size:10px;margin-bottom:4px">${l}</div>
+          <div style="font-weight:600;font-size:14px">${v||'—'}</div>
+        </div>`).join('')}
+      </div>`;
+  } catch(e){ console.error('recommendations error', e); }
+}
+
+// Boot
+checkHealth();
+setInterval(checkHealth, 60000);
+</script>
+</body>
+</html>
